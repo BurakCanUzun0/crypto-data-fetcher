@@ -48,10 +48,11 @@ def get_klines_range(symbol, interval, start_date, end_date):
                 f"{symbol}: pagination tamamlandı, son sayfa {len(data)} kayıt döndürdü, hedef {readable_end} tarihine ulaşıldı.")
             break
         time.sleep(0.5)
+    now_ms = int(datetime.now(tz=timezone.utc).timestamp() * 1000)
     filtered_candles = [
         candle
         for candle in all_candles
-        if candle[0] <= end_ms
+        if candle[0] <= end_ms and candle[6] <= now_ms
     ]
     return filtered_candles
 
