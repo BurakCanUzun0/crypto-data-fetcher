@@ -21,8 +21,8 @@ logging.basicConfig(
 
 
 def get_klines_range(symbol, interval, start_date, end_date):
-    start_ms = datetime.timestamp(start_date) * 1000
-    end_ms = datetime.timestamp(end_date) * 1000
+    start_ms = int(datetime.timestamp(start_date) * 1000)
+    end_ms = int(datetime.timestamp(end_date) * 1000)
     all_candles = []
     current_start = start_ms
 
