@@ -28,16 +28,24 @@ def get_klines_range(symbol, interval, start_date, end_date):
     all_candles = []
     current_start = start_ms
 
+    readable_end = end_date.strftime('%Y-%m-%d %H:%M:%S')
+
     while current_start < end_ms:
         data = get_klines(symbol, interval, LIMIT, start_time=current_start)
-
+        readable_current = datetime.fromtimestamp(current_start / 1000, tz=timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
         if data is None:
+            logging.error(
+                f"{symbol}: {readable_current} sonrası veri alınamadı, {readable_end} tarihine kadar olan aralık EKSİK kaldı.")
             break
         if len(data) == 0:
+            logging.error(
+                f"{symbol}: {readable_current} sonrası Binance boş sonuç döndürdü, {readable_end} tarihine kadar olan aralık EKSİK kaldı.")
             break
         all_candles.extend(data)
         current_start = data[-1][0] + 1
         if len(data) < LIMIT:
+            logging.info(
+                f"{symbol}: pagination tamamlandı, son sayfa {len(data)} kayıt döndürdü, hedef {readable_end} tarihine ulaşıldı.")
             break
         time.sleep(0.5)
     filtered_candles = [
@@ -48,18 +56,21 @@ def get_klines_range(symbol, interval, start_date, end_date):
     return filtered_candles
 
 
-def get_klines(symbol, interval, limit, start_time=None):
-    try:
-        params = {"symbol": symbol, "interval": interval, "limit": limit}
-        if start_time is not None:
-            params["startTime"] = start_time
+def get_klines(symbol, interval, limit, start_time=None, retries=3):
+    for attempt in range(retries):
+        try:
+            params = {"symbol": symbol, "interval": interval, "limit": limit}
+            if start_time is not None:
+                params["startTime"] = start_time
 
-        response = requests.get(BASE_URL, params=params, timeout=5)
-        response.raise_for_status()
-        return response.json()
-    except requests.exceptions.RequestException as error:
-        logging.error(f"{symbol} için veri çekilemedi: {error}")
-        return None
+            response = requests.get(BASE_URL, params=params, timeout=5)
+            response.raise_for_status()
+            return response.json()
+        except requests.exceptions.RequestException as error:
+            logging.warning(f"{symbol}: deneme {attempt + 1}/{retries} başarısız - {error}")
+            time.sleep(2 ** attempt)
+    logging.error(f"{symbol}: {retries} denemenin tümü başarısız, veri EKSİK kalacak")
+    return None
 
 
 def save_to_csv(data, filename):
