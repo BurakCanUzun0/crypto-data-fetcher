@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import requests
 import logging
 import os
-
+import time
 BASE_URL = "https://api.binance.com/api/v3/klines"
 SYMBOLS = ["ETHUSDT", "BTCUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 INTERVAL = "1h"
@@ -20,9 +20,38 @@ logging.basicConfig(
 )
 
 
-def get_klines(symbol, interval, limit):
+def get_klines_range(symbol, interval, start_date, end_date):
+    start_ms = datetime.timestamp(start_date) * 1000
+    end_ms = datetime.timestamp(end_date) * 1000
+    all_candles = []
+    current_start = start_ms
+
+    while current_start < end_ms:
+        data = get_klines(symbol, interval, LIMIT, start_time=current_start)
+
+        if data is None:
+            break
+        if len(data) == 0:
+            break
+        all_candles.extend(data)
+        current_start = data[-1][0] + 1
+        if len(data) < LIMIT:
+            break
+        time.sleep(0.5)
+    filtered_candles = [
+        candle
+        for candle in all_candles
+        if candle[0] <= end_ms
+    ]
+    return filtered_candles
+
+
+def get_klines(symbol, interval, limit, start_time=None):
     try:
         params = {"symbol": symbol, "interval": interval, "limit": limit}
+        if start_time is not None:
+            params["startTime"] = start_time
+
         response = requests.get(BASE_URL, params=params, timeout=5)
         response.raise_for_status()
         return response.json()
