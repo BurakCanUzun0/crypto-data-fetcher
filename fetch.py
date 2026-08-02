@@ -1,14 +1,16 @@
 import csv
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import requests
 import logging
 import os
 import time
+
 BASE_URL = "https://api.binance.com/api/v3/klines"
 SYMBOLS = ["ETHUSDT", "BTCUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 INTERVAL = "1h"
 LIMIT = 1000
 DATA_DIR = "data"
+DAYS_BACK = 180
 
 logging.basicConfig(
     level=logging.INFO,
@@ -81,10 +83,14 @@ def save_to_csv(data, filename):
         logging.error(f"{filename} kaydedilemedi. Hata türü: {error}")
 
 
-def main():
+def main(start_date=None, end_date=None):
+    if end_date is None:
+        end_date = datetime.now(tz=timezone.utc)
+    if start_date is None:
+        start_date = end_date - timedelta(days=DAYS_BACK)
     os.makedirs(DATA_DIR, exist_ok=True)
     for currency in SYMBOLS:
-        candle_data = get_klines(currency, INTERVAL, LIMIT)
+        candle_data = get_klines_range(currency, INTERVAL, start_date, end_date)
         save_to_csv(candle_data, currency)
 
 
