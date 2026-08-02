@@ -75,8 +75,8 @@ def get_klines(symbol, interval, limit, start_time=None, retries=3):
 
 
 def save_to_csv(data, filename):
-    header = ["Open Time", "Open", "High", "Low", "Close", "Volume", "Quote Asset Volume", "Number of trades",
-              "Taker Buy Base", "Taker Buy Quote"]
+    header = ["open_time", "open", "high", "low", "close", "volume", "quote_volume", "trade_count",
+              "taker_buy_base", "taker_buy_quote"]
     if data is None:
         return
     try:
@@ -90,9 +90,9 @@ def save_to_csv(data, filename):
                 row = [normal_time, candle[1], candle[2], candle[3], candle[4], candle[5], candle[7], candle[8],
                        candle[9], candle[10]]
                 writer.writerow(row)
-        logging.info(f"{filename} başarıyla kaydedildi")
+        logging.info(f"{filename}: {len(data)} kayıt {filename}_data.csv dosyasına kaydedildi")
     except OSError as error:
-        logging.error(f"{filename} kaydedilemedi. Hata türü: {error}")
+        logging.error(f"{filename}: dosya yazılamadı - {error}")
 
 
 def main(start_date=None, end_date=None):
