@@ -2,6 +2,13 @@ import csv
 from datetime import datetime, timezone
 import requests
 import logging
+import os
+
+BASE_URL = "https://api.binance.com/api/v3/klines"
+SYMBOLS = ["ETHUSDT", "BTCUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+INTERVAL = "1h"
+LIMIT = 1000
+DATA_DIR = "data"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -12,13 +19,11 @@ logging.basicConfig(
     ]
 )
 
-url = "https://api.binance.com/api/v3/klines"
-
 
 def get_klines(symbol, interval, limit):
     try:
         params = {"symbol": symbol, "interval": interval, "limit": limit}
-        response = requests.get(url, params=params, timeout=5)
+        response = requests.get(BASE_URL, params=params, timeout=5)
         response.raise_for_status()
         return response.json()
     except requests.exceptions.RequestException as error:
@@ -27,26 +32,32 @@ def get_klines(symbol, interval, limit):
 
 
 def save_to_csv(data, filename):
-    title = ["Open Time", "Open", "High", "Low", "Close", "Volume"]
+    header = ["Open Time", "Open", "High", "Low", "Close", "Volume", "Quote Asset Volume", "Number of trades",
+              "Taker Buy Base", "Taker Buy Quote"]
     if data is None:
         return
     try:
-        with open(f"{filename}_data.csv", "w", newline="") as csvfile:
-            printer = csv.writer(csvfile)
-            printer.writerow(title)
+        with open(os.path.join(DATA_DIR, f"{filename}_data.csv"), "w", newline="") as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(header)
 
             for candle in data:
-                second = candle[0] / 1000
-                normal_time = datetime.fromtimestamp(second, tz=timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
-                row = [normal_time, candle[1], candle[2], candle[3], candle[4], candle[5]]
-                printer.writerow(row)
+                timestamp_sec = candle[0] / 1000
+                normal_time = datetime.fromtimestamp(timestamp_sec, tz=timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+                row = [normal_time, candle[1], candle[2], candle[3], candle[4], candle[5], candle[7], candle[8],
+                       candle[9], candle[10]]
+                writer.writerow(row)
         logging.info(f"{filename} başarıyla kaydedildi")
-    except Exception as error:
+    except OSError as error:
         logging.error(f"{filename} kaydedilemedi. Hata türü: {error}")
 
 
-symbols = ["ETHUSDT", "BTCUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+def main():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    for currency in SYMBOLS:
+        candle_data = get_klines(currency, INTERVAL, LIMIT)
+        save_to_csv(candle_data, currency)
 
-for currency in symbols:
-    candle_data = get_klines(currency, "1h", 1000)
-    save_to_csv(candle_data, currency)
+
+if __name__ == "__main__":
+    main()
